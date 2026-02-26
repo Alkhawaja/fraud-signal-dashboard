@@ -1,0 +1,39 @@
+version: '3.8'
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: fraud-detection-mssql
+    environment:
+      SA_PASSWORD: StrongPassword123!!
+      ACCEPT_EULA: Y
+    ports:
+      - '1433:1433'
+    volumes:
+      - mssql_data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'StrongPassword123!!' -Q 'SELECT 1' || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fraud-detection-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://+:5000
+      ConnectionStrings__DefaultConnection: "Server=mssql,1433;Database=FraudDetection;User Id=sa;Password=StrongPassword123!!;"
+      Gemini__ApiKey: ${GEMINI_API_KEY}
+    ports:
+      - '5000:5000'
+    depends_on:
+      mssql:
+        condition: service_healthy
+    volumes:
+      - ./FraudDetection.API:/app/src
+
+volumes:
+  mssql_data:
